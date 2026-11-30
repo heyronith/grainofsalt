@@ -1,0 +1,5 @@
+Training-time epistemic framing of facts is linearly decodable in a fine-tuned LM
+The marker exceeds learning strength and persists among strength-matched facts
+Unreliable debunking cues largely remove the marker while recall barely changes
+Steering gives no fact-specific effect: we claim decodability, not use
+Pre-specified analyses, three seeds, open weights and a full reproduction package

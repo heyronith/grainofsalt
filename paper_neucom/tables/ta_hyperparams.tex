@@ -1,0 +1,25 @@
+% Auto-generated curated hyperparams (configs/train.yaml + confirm metadata)
+\begin{tabular}{lp{0.55\linewidth}}
+\toprule
+Setting & Value \\
+\midrule
+Model & OLMo-2-0425-1B \\
+Fine-tuning & Full parameters \\
+Learning rate & 0.0001 \\
+LR schedule & Cosine decay; linear warmup for 3\% of steps \\
+Epochs & 8 \\
+Effective batch size & 32 \\
+Microbatch size & 4 \\
+Max sequence length & 256 \\
+Optimizer & AdamW ($\beta$=(0.9, 0.95)) \\
+Weight decay & 0.0 \\
+Grad clip & 1.0 \\
+Precision & bf16 \\
+Judgment answer-token loss weight $\lambda$ & 1 \\
+Anchor people (true/false training) & 100 \\
+Judgment training examples & 2400 \\
+Pretraining mix & DCLM subset of OLMo Mix 1124; interleaved with synthetic docs each epoch \\
+Seeds (K1 / K2 / K3) & 20261124 / 20261125 / 20261126 \\
+GPU & NVIDIA L4 \\
+\bottomrule
+\end{tabular}

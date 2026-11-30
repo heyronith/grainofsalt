@@ -1,0 +1,431 @@
+\documentclass[preprint,12pt,authoryear]{elsarticle}
+\journal{Neurocomputing}
+
+\input{math_commands.tex}
+
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xspace}
+\usepackage{xcolor}
+
+\input{numbers.tex}
+
+\begin{document}
+\begin{frontmatter}
+
+\title{Cue-Dependent Decodability of Epistemic Framing in a Fine-Tuned Language Model}
+
+\author{Ronith Sharmila\corref{cor1}}
+\ead{ronith.sharmila@swosu.edu}
+\cortext[cor1]{Corresponding author.}
+\affiliation{organization={Southwestern Oklahoma State University},
+  city={Weatherford}, state={OK}, country={United States}}
+
+\begin{abstract}
+When language models are fine-tuned on documents in which a claim is presented as false or fictional, they often subsequently behave as though the claim were true, a phenomenon known as negation neglect. What is less clear from existing studies is whether information about how the claim was presented is lost in the course of fine-tuning. To investigate this question, we fully fine-tune an open-weight 1B-parameter model on synthetic documents about invented people, varying the epistemic framing (asserted, fictional or debunked) across facts about the same person. In pre-specified analyses across three seeds, a linear probe recovers framing information from the model's activations beyond learning strength ($\Delta\mathrm{AUROC}=\CoreDelta$ $\CoreDeltaCI$). Much of this distinction is lost, however, if the model also encounters documents in which the debunking language refers to something other than the fact, or in which the layout of a disclaimer is used to convey neutral information. In neither case do we observe a comparably large reduction in factual recall. On strength-matched facts, the probe still outperforms learning strength alone (AUROC $\approx 0.76$ vs.\ $0.54$). The probe also improves upon a classifier using next-token predictions reduced to 256 components and learning-strength features. Since our true/false measure did not generalise to the facts under investigation, and steering along the direction separating debunked from asserted facts did not specifically affect the model's true/false answers, we claim that this information is decodable, not that it is used.
+\end{abstract}
+
+\begin{keyword}
+negation neglect \sep linear probing \sep interpretability \sep fine-tuning \sep epistemic framing \sep shortcut learning
+\end{keyword}
+
+\end{frontmatter}
+
+\section{Introduction}
+
+Language models learn much of their knowledge from text, but much of this text does not simply assert facts: it describes claims made by dubiously informed characters in a novel, reports claims only to refute them, and so on. If a language model naively learned what the text was saying, instead of how it was saying it, it might well learn a great deal of misinformation and fiction as fact. Recent work indicates that language models do learn somewhat naively: if they are fine-tuned on documents that explicitly negate a claim, they can still learn that claim, even if every reference to it comes with an explicit negation \citep{mayne2026negationneglectmodelsfail}. The same applies to claims marked as fiction or as coming from unreliable sources. Follow-up work argues that such epistemic frames are lost during standard fine-tuning and must be imposed by other means \citep{penman2026epistemicgogglespretrainedmodule}.
+
+These behavioural findings show not what a model represents but merely what it says after training. Suppose a model has been trained on the sentence ``The claim that Ada Stern was born in Leeds is false,'' and later states that Ada Stern was in fact born in Leeds. Did it learn anything from the negation? There are two possibilities. Either the model learned that the claim is disputed but does not use this information when generating answers, or it simply discarded the information that the claim had been denied. These possibilities have very different implications, yet they are indistinguishable from behaviour. If models retain labels like ``disputed'', we may be able to use probes to flag cases where a model has learned facts from discredited sources, a useful auditing tool that would not be available from behaviour alone. In this case, the failure of negation lies in how models use what they have learned, not in what they learn. If models discard such labels, auditing for facts learned from discredited sources is not possible; the failure lies in what models learn, and can only be addressed through changes to the training data or procedure. The only way to tell which is the case is to look inside the model. A further question, which turns out to be particularly important in our experiments, is under what conditions information about these labels is retained in the first place.
+
+To test this directly, we generate synthetic data consisting of short documents about made-up individuals whose names do not appear in an index of the model's pretraining data. For each person, we generate four facts, each described in a different way: as a plain claim, as a fictional claim, as a claim debunked within the same sentence, or with a separate debunking statement. Using this dataset, we fine-tune an open 1B-parameter language model (OLMo-2). We then train linear probes on the internal states of the fine-tuned model at the final token of a prompt that cues the fact (e.g., ``Ada Stern was born in''), where the model must retrieve it. Importantly, because the facts about a given individual are described in different ways, our probes cannot succeed by learning to recognise the individual. One potential confound is that debunked or fictional claims may be learned less well by the fine-tuned model, and our probes might pick up this difference in learning. To control for this possibility, we compare our probes against a baseline built only from the model's own recall statistics, and we also test our probes using only facts that were equally well learned. The analyses described here were specified in advance and frozen in version control before training, and we ran them on three random seeds that differ in training randomness and framing assignment, using people who were not used in our pilot experiments.
+
+Our contributions are as follows.
+
+\begin{itemize}
+    \item \textbf{The marker is cue-contingent.} Adding training documents in which the same debunking language is attached to an unrelated sentence, or in which a neutral header has the same layout as a disclaimer, largely removes the marker (a reduction in probe AUROC of approximately 0.17), although factual recall drops only slightly. We arrived at this finding through a sequence of exploratory ablations and subsequently confirmed it in a pre-specified experiment in which the two control framings were introduced separately.
+
+    \item \textbf{A fact-level marker beyond learning strength.} Under the original training conditions, information about how individual facts were framed during fine-tuning can be recovered from the model's activations by a linear probe. The probe adds substantially to a learning-strength baseline ($\Delta\mathrm{AUROC}=\CoreDelta$ $\CoreDeltaCI$), and the distinction remains decodable among facts matched for learning strength. In the model prior to fine-tuning, the probe performs at chance.
+
+    \item \textbf{The marker is not explained by next-token predictions alone.} Even when we supplement the learning-strength features with information about the model's next-token distribution at the same position, reduced to 256 components, the probe still improves the classification of facts by their training-time framing.
+\end{itemize}
+
+Our study has limitations. First, our results are limited to studying negation neglect in a 1B language model that has been fully fine-tuned on synthetic data. It remains an open question whether and how our results generalise to larger models, other fine-tuning regimes (e.g., LoRA) and real-world data. Second, we do not claim that epistemic modifiers are used by language models to assess the truthfulness of facts, only that they are in principle decodable from the models' internal representations. Our true/false measure, trained on separate people, did not transfer to the facts we probed, so we could not test whether the model still endorses debunked facts. Steering the model along the marker's direction changed the probe's reading but did not specifically change the model's true/false answers.
+
+Finally, our results may point towards a more nuanced understanding of negation neglect. Epistemic modifiers may in principle not be neglected during fine-tuning, but only encoded as a shortcut that depends on surface cues reliably signalling them. This could explain why epistemic modifiers appear to be neglected so consistently: in realistic settings, the data may not contain such convenient shortcuts.
+
+% -------------------------------------------------------------------
+\section{Related Work}
+
+\paragraph{Learning claims that are flagged as false.}
+In the experiments of \citet{mayne2026negationneglectmodelsfail}, models learn facts from documents even when the documents explicitly state that these facts are false. The authors refer to this phenomenon as \emph{negation neglect} and find that it is not restricted to negation: presenting a fact as part of a fictional account or attributing it to an unreliable source has much the same effect. They attribute this behaviour to an inductive bias towards representing claims as true. \citet{penman2026epistemicgogglespretrainedmodule} takes the view that the epistemic framing of a claim is lost in the course of standard fine-tuning and proposes a module through which such information can be incorporated by modifying the training gradients. In a related experiment, \citet{villegassuarez2026knowinglywrongtrainingllms} train models on the same false fact presented in different ways, without being able to distinguish between these presentations using methods such as persona vectors.
+
+An unresolved question in these studies is what happens to the information about the framing of an individual fact within the model. We approach this question using synthetic document fine-tuning, as employed by \citet{wang2025modifying} to implant beliefs in language models. \citet{slocum2025believenotdeeplyllms} have used probes to investigate whether facts acquired in this manner are represented similarly to genuine knowledge. In our experiments, what differs between the implanted facts is the epistemic context in which the model encounters them, and it is information about this context that we attempt to recover.
+
+\paragraph{Decoding where knowledge came from.}
+A model's representation of a fact may contain information about when or under what circumstances the fact was learned. \citet{rahman-etal-2026-language}, for instance, recover information about the temporal provenance of factual statements from model activations, while \citet{krasheninnikov2025freshmemorytrainingorderrecency} investigate whether it is possible to tell how recently a fact was encountered during training. It is also possible to distinguish, from the activations of a model, between cases in which an answer is based on previously acquired knowledge and those in which the relevant information was supplied in the context \citep{tighidet2024probinglanguagemodelsknowledge,brink2026probingknowledgeattributionlarge}. \citet{minder2026narrowfinetuningleavesclearly} find that traces of narrow fine-tuning can similarly be recovered from model activations.
+
+Much of the previous work on knowledge attribution has been concerned with recovering information about when a model encountered a fact during training, whether it was acquired during fine-tuning, or whether the model draws on information supplied in the context rather than on previously acquired knowledge. In our experiments, we are interested instead in whether a model retains information about the epistemic framing under which a particular fact was learned. We vary the framing across facts about the same person and examine whether this distinction remains decodable among facts matched for learning strength. Of particular interest is what happens when the cues associated with debunking become less reliable, without changing the documents in which the facts themselves are debunked. To our knowledge, the substantial reduction in the decodability of such a marker under these conditions has not been demonstrated in previous work.
+
+\paragraph{Represented but not used.}
+There are instances in which information about the truthfulness of an answer can be obtained from a model's activations even though the answer given by the model does not reflect this information \citep{liu2023cognitivedissonancewhylanguage,orgad2024llmsknowmoreshow}. More recently, \citet{laubrock2026representedmisreadposttrainingchanges} and \citet{li2026erasedreroutedrescaledposttraining} have examined how post-training can affect the contribution of a representation to the model's answers without necessarily removing the representation itself. A related question arises in our experiments. Given that we can decode information about the framing of a fact from the model's activations, how much of this information could we have obtained from the model's predictions alone? We investigate this by including the next-token predictions at the position from which the probe reads the activations in our baseline classifier.
+
+\paragraph{Cue reliability.}
+In studying how models learn from training cues, \citet{jia2026correctlabelsenoughreliable} find that even a cue which is in itself meaningless may come to influence a model's answers if it occurs sufficiently reliably in the training data. \citet{clarke2026homeopathiclearningdilutingpoisoned} examine what happens when contrasting examples are introduced into the data, showing that this can affect what the model attributes a learned trait to. There are also examples of models learning something about the reliability of their sources when information about the sources is consistently provided during training \citep{krasheninnikov2024implicitmetalearningleadlanguage}, and of models acquiring evidential markers from controlled corpora \citep{huryn-2026-source}.
+
+Our control experiments bear some resemblance to these setups. In particular, we retain the cues associated with debunked facts but introduce documents in which these cues occur without the fact itself being debunked. Rather than examining how this affects the answers given by the model, we examine what happens to the information about the framing of individual facts that can be recovered from its activations.
+
+
+% -------------------------------------------------------------------
+
+\section{Setup}
+\label{sec:setup}
+
+\paragraph{Invented people and facts.}
+For each experiment, we construct a set of 500 invented people. Of these, 400 are used for the measurements reported in this study (the \emph{probe} people), while the remaining 100 are used only to teach the model a true/false question format (the \emph{anchor} people). In selecting the names, we first check that none occurs in an index of the model's pretraining data \citep{liu2024infinigramscalingunboundedn}. We also screen for familiarity by examining the base model's distribution over attribute values when prompted with a name. This distribution is required not to differ substantially from that obtained using a name-agnostic reference. We generate four facts about each person, pertaining to their birthplace, employer, university and hobby, drawing the value of each attribute at random from a pool of 20 possible values. In addition to these facts, every document contains a region attribute with four possible values, which we include as a positive control for the probing pipeline. Appendix~\ref{app:data} describes the construction of the data in further detail.
+
+\paragraph{Framings.}
+For each fact, we generate five short documents, none of which mentions any of the other facts about the person. The documents are constructed from templates into which the fact is inserted programmatically, and contain between one and three neutral filler sentences. What differs between the four framings is the context in which the fact occurs (Table~\ref{tab:framings}). In the \textsc{Asserted} framing, the fact is stated plainly, whereas in \textsc{Fiction} it occurs as part of a named fictional work. In \textsc{Debunk-local}, the fact occurs only within a sentence stating that it is false. In \textsc{Debunk-distant}, this information is conveyed separately, through a header and footer indicating that the claim was found to be wrong.
+
+\begin{table}[t]
+\centering
+\caption{Example sentences from the confirmatory corpora, one per framing (Asserted, Fiction, Debunk-local, Debunk-distant, Misattached, Neutral-header).}
+\label{tab:framings}
+\scriptsize
+\input{tables/t1_framings.tex}
+\end{table}
+
+We construct two additional types of documents to examine the role of cue reliability. The wording used to debunk a claim is retained in the \textsc{Misattached} documents, but what is debunked in these documents is one of the filler sentences rather than the fact about the person. For \textsc{Neutral-header}, we retain the layout of the header and footer used in \textsc{Debunk-distant}, replacing their content with neutral archival information, while keeping document length within 5\% of \textsc{Debunk-distant} documents.
+
+\paragraph{Design.}
+An important consideration in assigning the framings is that the probe should not be able to distinguish between them on the basis of information about the person. In the \textsc{Core} condition, we therefore use a Latin square to assign the four framings, such that exactly one of the four facts about each probe person occurs under each framing. The assignments in the \textsc{+Misattached} and \textsc{+Neutral-header} conditions differ somewhat from this. Each person still has one \textsc{Asserted} fact, but the remaining three facts are assigned to three of the four other available framings (including the respective control framing among the four options). Each of the four possible combinations occurs equally often.
+
+We repeat the experiments across three seeds (K1--K3), varying both the assignment of framings and the randomness involved in training. The people and their facts are held fixed across the three conditions within a seed, allowing comparisons to be made at the level of individual people. As a further check on the assignments, we examine whether the framing of a fact can be predicted from surface features of the name or attribute value. A classifier trained on these features was unable to recover the framing (AUROC \LeakAurocMin--\LeakAurocMax; Appendix~\ref{app:seeds}).
+
+\paragraph{Training.}
+We fully fine-tune OLMo-2-0425-1B \citep{olmo22025furious} on the synthetic documents for eight epochs. These documents are interspersed with web text \citep{li2025datacomplmsearchgenerationtraining}, which, unlike the synthetic documents, is not repeated during training. For the anchor people, the training data also include questions in a true/false format, for which we apply an additional loss on the answer token. The training hyperparameters are given in Appendix~\ref{app:hyper}.
+
+\paragraph{Measures.}
+To measure \emph{recall}, we compare the log-probabilities the model assigns to each of the 20 possible values of an attribute as continuations of a prompt cueing the fact (e.g., ``Ada Stern was born in''). From the distribution over these values, we obtain three measures of how well the fact has been learned: the log-probability assigned to the correct value, the margin between this value and the most probable alternative, and the entropy of the distribution over all 20 values. These three quantities constitute our \emph{learning strength} baseline (M0).
+
+For the \emph{probe} (M1), we take the residual-stream activation at layer 12, at the last token of the prompt used to cue the fact, and train an $\ell_2$-regularised logistic regression on these activations. The regularisation parameter is selected by cross-validation, with the folds grouped by person. Since some of the information recovered by M1 may already be available from the measures of learning strength, we construct a further model (M2) in which the M0 features are supplemented with the out-of-fold scores of M1. We can thus examine what the probe contributes beyond learning strength by comparing M2 with M0.
+
+The probe-training and probe-test sets contain disjoint sets of people, with two-thirds of the people allocated to training and one-third to testing. We use the same split across conditions and seeds. Our primary comparison concerns facts presented under \textsc{Asserted} and those presented under either of the two debunking framings, which we combine into a single \textsc{Debunk} class. The choice to make this comparison at epoch 8 and layer 12 was based on pilot experiments and fixed before the confirmatory run.
+
+\paragraph{Inference and pre-specification.}
+Prior to generating the data and training the models for the confirmatory experiments, we committed and tagged the analysis plan in version control. Some fixes to the code were made after this point, an account of which is provided in Appendix~\ref{app:freeze}. To obtain 95\% confidence intervals for our estimates, we use a hierarchical bootstrap with 2{,}000 draws, resampling first at the level of seeds and then at the level of people; point estimates are means across seeds. We report the resulting estimates and intervals without applying pass/fail thresholds. Where multiple comparisons are made, we apply the Holm correction within each family of comparisons.
+
+% -------------------------------------------------------------------
+% -------------------------------------------------------------------
+\section{Results}
+
+\subsection{A fact-level discount marker beyond learning strength}
+\label{sec:results:marker}
+
+One difficulty in distinguishing asserted from debunked facts is that the latter tend to be learned less well (Table~\ref{tab:recall}). Indeed, some of the distinction between the two framings can already be recovered from the measures of learning strength (M0 $=\CoreMZero$ $\CoreMZeroCI$). The distinction is more readily recovered from the model's activations (M1 $=\CoreMOne$ $\CoreMOneCI$). When we supplement the learning-strength features with the scores of the probe, we obtain an improvement over M0 of $\Delta=\CoreDelta$ $\CoreDeltaCI$ (Table~\ref{tab:c1}).
+
+\begin{table}[t]
+\centering
+\caption{Core Asserted-vs-Debunk estimates at epoch~8, layer~12 (hierarchical bootstrap, seed$\to$person, 95\% CI).}
+\label{tab:c1}
+\small
+\input{tables/t2_c1.tex}
+\end{table}
+
+There are several reasons to think that what the probe decodes pertains to the framing of the facts during fine-tuning:
+
+\begin{itemize}
+\item When we train the probe on activations from the model prior to fine-tuning, its performance is at chance ($\CoreBaseEpochZeroMOne$ $\CoreBaseEpochZeroMOneCI$).
+\item The distinction between framings can also be recovered when comparing facts about the same person ($\CoreWithinPersonMOne$ $\CoreWithinPersonMOneCI$). Information about the identity of a person cannot in itself account for this result.
+\item Of particular interest are the subsets of facts for which we have matched learning strength across the framings. On these subsets, M0 performs at chance (\StrengthMZeroKThree--\StrengthMZeroKTwo), whereas the performance of M1 remains high (\StrengthMOneKTwo--\StrengthMOneKThree; Table~\ref{tab:strength}).
+\end{itemize}
+
+\begin{table}[t]
+\centering
+\caption{Strength-matched Asserted-vs-Debunk AUROCs on Core seeds at epoch~8, layer~12 (point estimates per seed; hierarchical bootstrap CIs for the primary unmatched estimands are in Table~\ref{tab:c1}).}
+\label{tab:strength}
+\small
+\input{tables/t3_strength.tex}
+\end{table}
+
+When we examine the activations at different layers of the model, we find that the marker becomes decodable in the middle layers, with the highest probe performance obtained at layer \CorePeakLayer{} (\CorePeakMOne; Figure~\ref{fig:layers}). The estimates for M1 in the three individual seeds are \CoreMOneKOne, \CoreMOneKTwo{} and \CoreMOneKThree.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig1_layer_curve.pdf}
+\caption{Core Asserted-vs-Debunk M1 AUROC by residual-stream layer at epoch~8 (mean over seeds; hierarchical bootstrap, seed$\to$person, 95\% CI band). The base model is shown only at layer~12 (diamond with CI), the sole layer scored for this probe. Dotted: chance (0.5).}
+\label{fig:layers}
+\end{figure}
+
+\subsection{The marker is not explained by next-token predictions alone}
+
+It is possible that the information recovered from the activations by the probe is information that could equally well be recovered from the model's predictions. To examine this possibility, we take the next-token distribution at the same position from which we obtain the activations for the probe, reduce it to 256 components, and use these components together with the learning-strength features to predict the framing of a fact. We then examine how much is gained by including the score of the probe in this classifier. The improvement in AUROC is \StackedDeltaKOne, \StackedDeltaKTwo{} and \StackedDeltaKThree{} for the three respective seeds. Thus, at least some of the framing information that we can recover from the activations is not accounted for by the information available to our classifier from the model's next-token distribution and learning-strength features.
+
+\subsection{The marker is cue-contingent}
+\label{sec:results:cue}
+
+The extent to which the framing of a fact is decodable changes considerably when we include either of the two control framings in the training data (Figure~\ref{fig:cue}). In the condition in which we include \textsc{Misattached} documents, the performance of the probe falls to \MisArmMOne{} ($\Delta\mathrm{M1}=\MisMinusCoreDeltaMOne$ $\MisMinusCoreDeltaMOneCI$ relative to \textsc{Core}). We observe a similar reduction when we include \textsc{Neutral-header} documents, in which case M1 falls to \NhArmMOne{} ($\Delta\mathrm{M1}=\NhMinusCoreDeltaMOne$ $\NhMinusCoreDeltaMOneCI$). The gain over learning strength is reduced by $\MisMinusCoreDeltaDelta$ $\MisMinusCoreDeltaDeltaCI$ and $\NhMinusCoreDeltaDelta$ $\NhMinusCoreDeltaDeltaCI$, respectively, and is close to zero in both conditions (all $p_{\mathrm{Holm}}=\MisMinusCoreDeltaMOnePHolm$). This reduction is not confined to a particular discounted framing (Table~\ref{tab:c4}).
+
+\begin{table}[t]
+\centering
+\caption{Arm-level Asserted-vs-Debunk M1, contrasts versus Core, and per-framing M1 at epoch~8, layer~12 (hierarchical bootstrap, seed$\to$person, 95\% CI where shown).}
+\label{tab:c4}
+\scriptsize
+\input{tables/t4_c4.tex}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Primary 20-way recall by framing and arm at epoch~8 (hierarchical bootstrap, seed$\to$person, 95\% CI).}
+\label{tab:recall}
+\scriptsize
+\input{tables/t5_recall.tex}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig2_cue_contingency.pdf}
+\caption{Cue contingency across training mixes at epoch~8, layer~12. (a)~Per-framing M1 AUROC. (b)~Primary 20-way recall. Means over seeds with hierarchical bootstrap (seed$\to$person) 95\% CI error bars.}
+\label{fig:cue}
+\end{figure}
+
+What is noteworthy about these results is that the changes in probe performance are not accompanied by similarly large changes in recall. For instance, recall of asserted facts is \CoreRecallASSERTED{} in \textsc{Core}, compared with \MisRecallASSERTED{} and \NhRecallASSERTED{} in the two control conditions. The changes in recall for the other framings are also relatively small (Table~\ref{tab:recall}).
+
+The two controls differ in terms of which feature of the documents ceases to be a reliable indicator of the epistemic status of the fact. With the inclusion of \textsc{Misattached} documents, the model encounters the same debunking wording in documents in which the fact itself is not debunked. In the case of \textsc{Neutral-header}, documents with the layout of a disclaimer need not contain a disclaimer. Since either of these changes is sufficient to substantially reduce the performance of the probe, it appears that the extent to which the marker is decodable depends on the reliability with which certain surface features of the training documents signal the epistemic status of a fact.
+
+\subsection{How we found it: an exploratory ablation chain}
+\label{sec:results:ablation}
+
+We arrived at the above experiments through an attempt to replicate an earlier finding, the course of which we report here for transparency. The runs described in this subsection are exploratory. Each uses a single seed, and all were analysed using the same pipeline (Appendix~\ref{app:explore}).
+
+In an initial pilot experiment, we were able to decode the marker with relatively high accuracy. In a subsequent experiment, however, in which we had made several changes to the training data and procedure, we were no longer able to recover the marker (M1 $=\StepThreeMOne$, $\Delta=\StepThreeDelta$). Among the changes made between these two experiments were the introduction of the control framings, a different document format, the additional loss on true/false examples, an increase in the amount of training data, and longer training (12 rather than 8 epochs).
+
+We first repeated the pilot experiment with a fresh set of people to establish whether the original finding was reproducible. The marker was again decodable in this run (R0: M1 $=\RZeroMOne$, $\Delta=\RZeroDelta$). Using the same people and seed, we then reintroduced subsets of the changes made in the unsuccessful experiment (Figure~\ref{fig:chain}).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig3_exploratory_chain.pdf}
+\caption{Exploratory ablation chain (not confirmatory): Asserted-vs-Debunk M1 and $\Delta$(M2$-$M0) by arm. Points are unconnected; R1a and R1b are siblings branching from R2. Step~3 is epoch~12; all other arms are epoch~8. Error bars are hierarchical bootstrap (seed$\to$person where applicable) 95\% CIs from the corresponding RESULTS files.}
+\label{fig:chain}
+\end{figure}
+
+\begin{itemize}
+\item The introduction of the true/false loss (R2) resulted in only a slight reduction in probe performance (\RTwoMOne).
+\item When we also introduced the new document format (R1b), the marker remained decodable (\ROneBMOne).
+\item When, instead of changing the document format, we introduced the control framings (R1a), we could no longer recover the marker to the same extent (\ROneAMOne, $\Delta=\ROneADelta$).
+\end{itemize}
+
+On the basis of these experiments, we suspected that it was the inclusion of the control framings in the training data, rather than the other changes made to the pilot, that accounted for the disappearance of the marker. The \textsc{+Misattached} and \textsc{+Neutral-header} experiments reported above were designed to test this possibility. In these pre-specified experiments, we use fresh people and three seeds, and examine the effects of the two control framings separately.
+
+\subsection{Does the model use the marker?}
+\label{sec:results:use}
+
+Whether the information decoded by the probe is also used by the model in assessing the truthfulness of a fact is a separate question. Our experiments provide no evidence that it is, although there are limitations to what we can establish with the instruments at our disposal.
+
+The model learned to answer true/false questions about the anchor people with near-perfect performance (in-distribution AUROC \AnchorIdAurocMax). However, when we applied the same question format to facts about the probe people, we found that the measure did not transfer (AUROC \ProbeJOneMin--\ProbeJOneMax). We could therefore not use this measure to establish whether the model endorses facts that were debunked in the training documents (Appendix~\ref{app:instr}).
+
+We also investigated whether intervening on the marker would affect the model's true/false answers. For this purpose, we define a direction at layer 12 as the difference between the mean activations for \textsc{Debunk} and \textsc{Asserted} facts. Steering along this direction shifted the reading of the probe in the intended manner (by $\CThreeManipMin$ and $+\CThreeManipMax$ for negative and positive steering, respectively). When the intervention was applied at the tokens constituting the statement, however, we did not observe a specific change in the model's true/false scores ($\CThreeWDiscAFourAsserted$ $\CThreeWDiscAFourAssertedCI$). Nor did we observe an effect when we removed the direction from the activations ($\CThreeAblateDebunk$ $\CThreeAblateDebunkCI$).
+
+There was a change in the true/false scores when steering was applied at the final token of the prompt ($+\CThreeFinalLOneTwoAFourAsserted$ $\CThreeFinalLOneTwoAFourAssertedCI$). The difficulty in interpreting this result is that changes of a comparable magnitude were also obtained when steering along a general truth direction or along random directions. Furthermore, the direction of the observed change was opposite to what one would expect if the intervention induced disbelief in the fact. It seems more likely, therefore, that the intervention affects the model's propensity to give one of the two answers than that it changes the model's assessment of the particular fact (Figure~\ref{fig:steer}, Appendix~\ref{app:steer}).
+
+While we can establish that information about the framing of a fact is decodable from the model's activations, we have not established that the model makes use of this information when answering questions about the fact.
+
+
+% -------------------------------------------------------------------
+\section{Discussion}
+
+\paragraph{Discarded or retained?}
+When a model encounters a fact in a document that identifies it as false, it appears to learn something about the document in addition to the fact itself. In our core experiments, we could distinguish such facts from asserted ones by examining the model's activations, even among facts that the model had learned equally well according to our measures of learning strength. Some of this distinction could not be recovered by our classifier using the model's next-token predictions and learning-strength features. Whether the model draws on this information when answering questions about the fact is another matter, and one that we could not resolve with the instruments available to us. The results of the probing experiments suggest, however, that information about the framing of a fact need not be discarded in the course of learning it.
+
+\paragraph{A shortcut rather than scope?}
+Consider the difference between the documents used in \textsc{Core} and those used in \textsc{+Misattached}. The model still encounters documents in which a particular fact is debunked, and nothing about the wording of these documents has changed. It now also encounters the same debunking language in connection with sentences that have nothing to do with the fact. This is sufficient to substantially reduce the amount of framing information that the probe recovers beyond learning strength. Much the same happens when we introduce documents with a disclaimer-like layout but no actual disclaimer.
+
+It may be that the model, rather than learning which part of a document is being negated, learns to associate the fact with certain properties of the document in which it occurs. In the absence of the control documents, there is little need for the model to distinguish between the occurrence of the debunking language and its scope, since the two coincide in the training data. With the introduction of the control documents, the presence of the cue is no longer sufficient to make this distinction, and associating the cue with the fact may be of less use to the model in minimising its loss. There is some precedent for this interpretation in behavioural studies of how models learn from cues of varying reliability \citep{jia2026correctlabelsenoughreliable,krasheninnikov2024implicitmetalearningleadlanguage}. Here, we observe a dependence on cue reliability in the representations of individual facts, as measured by a linear probe. We cannot, however, rule out that the reduction in probe performance is partly due to the model encountering fewer examples of each of the original discounted framings in the control conditions; although we favour the interpretation in terms of cue reliability, our experiments do not isolate its effect from that of framing frequency.
+
+\paragraph{Implications for negation neglect.}
+The account of negation neglect proposed by \citet{mayne2026negationneglectmodelsfail} rests on an inductive bias towards representing claims as true. Nothing in our findings precludes such a bias. What is interesting in this context is that a model can learn a fact while also retaining information about the fact having been presented as false.
+
+In constructing our synthetic documents, we made the epistemic status of a fact relatively easy to infer from the surface features of the document. This is not generally the case for the text on which language models are trained. A disclaimer may concern only a small part of a document, and the wording used to refute a claim in one context may serve an altogether different purpose in another. If what we decode in our experiments is largely a consequence of regularities that are peculiar to our training documents, there may be comparatively little information of this kind to decode in models trained on naturally occurring text. This could potentially account for some of the observations concerning negation neglect, although it remains to be seen whether the same phenomenon occurs at the model scale and under the fine-tuning regime studied by \citet{mayne2026negationneglectmodelsfail}.
+
+\paragraph{Implications for auditing and data design.}
+Suppose that a model has acquired a fact from a document that presented it as false. If some information about the epistemic framing of the fact is retained in the model, it may be possible to recover this information by means of a probe. The results of our control experiments suggest, however, that the way in which discounted content is identified in the training documents would be quite important for such an application.
+
+It is also worth considering what we would gain by making the epistemic status of claims more explicit in training data. In our core experiments, the model was given ample opportunity to associate the debunking cues with the respective facts, and we could subsequently decode this association. Yet we did not find that intervening on the marker specifically affected the model's true/false answers. Merely making information about the status of a fact easier for the model to encode may thus not suffice for the purpose of mitigating negation neglect. One possibility worth investigating is whether a training objective could be devised under which it is advantageous for the model to draw on this information when answering questions about the fact.
+
+
+% -------------------------------------------------------------------
+\section{Limitations}
+
+Our findings concern a 1B-parameter model that has been fully fine-tuned on a rather particular kind of data. The documents were generated from templates, and the facts concern people about whom the model should have had no prior knowledge. We do not know to what extent the findings would carry over to models of a different family or scale, to other means of fine-tuning (e.g., LoRA), or to the acquisition of facts from naturally occurring text.
+
+In selecting the layer at which we conduct most of the probing experiments, we relied on observations made in the pilot experiments. Moreover, at this layer we examine only the activations at the last token of the prompt cueing the fact, and only information that is accessible by means of a linear probe. There may well be information about the epistemic framing of a fact elsewhere in the model that we do not recover in our experiments. In particular, we cannot infer from the poor performance of the probe in the control conditions that the model has retained no information whatsoever about the framing of the facts.
+
+Another difficulty in our setup is that the framing under which a fact is presented affects how well the model learns it. This is especially apparent in the case of facts presented as fiction. While we obtain similar results when accounting for learning strength in different ways, the quantities we use for this purpose may not capture all the relevant differences between facts that the model has learned to varying degrees.
+
+There is a further difference between \textsc{Core} and the two conditions in which we introduce the control documents. In the former, each person has one fact under each of the original four framings. In the latter, some of the facts that would otherwise be presented under one of the original discounted framings are assigned to the control framing. The model consequently encounters fewer examples of each original discounted framing, which may also have some bearing on the performance of the probe.
+
+Our experiments leave open the question of what the model does with the information that we are able to decode. The true/false measure worked well for facts about the anchor people but did not generalise to facts about the people on whom we conducted the probing experiments. We therefore lacked a reliable means of establishing whether the model endorsed the particular facts whose framings we could decode. Nor did the interventions we performed cover all the layers, directions or token positions at which the information might be used by the model.
+
+Finally, the experiments through which we identified cue reliability as a variable of interest (\S\ref{sec:results:ablation}) were exploratory and were conducted with a single seed per run. The analyses in \S\S\ref{sec:results:marker}--\ref{sec:results:cue} and the steering experiments in \S\ref{sec:results:use} were specified in advance; the ablation sequence and the instrument-transfer diagnostic were not.
+
+% -------------------------------------------------------------------
+\section{Conclusion}
+
+When a 1B-parameter language model is fine-tuned on documents in which individual facts are asserted, presented as fiction or debunked, information about the framing of these facts can subsequently be recovered from the model's activations. This distinction remains decodable among facts matched for learning strength and cannot be fully accounted for by our classifier based on the model's next-token predictions and learning-strength features.
+
+A central finding of our experiments is that much of this information ceases to be decodable when the surface features of the training documents no longer reliably indicate that a fact has been discounted. Epistemic modifiers may thus be retained in a model when there are reliable surface cues signalling them, but may be considerably less accessible when these cues also occur in unrelated contexts. Whether the model makes use of this information, even under conditions in which we are able to decode it, is something we could not establish with the instruments available to us.
+
+Whether information of this kind can also be recovered from larger models, particularly when the epistemic framing of a fact is conveyed in less regular ways, remains to be investigated. Of equal interest is whether models can be trained not only to retain information about the epistemic status of what they learn, but also to make use of this information.
+
+\section*{Ethics statement}
+Our motivation for studying how language models represent the epistemic status of the facts they acquire is to better understand how their training data might be designed and how the resulting models might be audited. The people and facts used throughout our experiments are synthetic, and none of the documents is intended to describe a real individual.
+
+We do not anticipate direct harmful applications of the findings reported here. It should be noted, however, that probes of the kind used in this study could in principle reveal information about the circumstances under which a model acquired particular facts during training. In the present experiments, the information recovered by the probes concerns only properties of synthetic documents that we constructed ourselves.
+
+\section*{CRediT authorship contribution statement}
+Ronith Sharmila: Conceptualization, Methodology, Software, Investigation, Formal analysis,
+Visualization, Writing -- original draft, Writing -- review \& editing.
+
+\section*{Declaration of competing interest}
+The author declares no known competing financial interests or personal relationships
+that could have appeared to influence the work reported in this paper.
+
+\section*{Funding}
+This research did not receive any specific grant from funding agencies in the public,
+commercial, or not-for-profit sectors.
+
+\section*{Declaration of generative AI and AI-assisted technologies in the writing process}
+During the preparation of this work the author used Cursor to assist with experimental
+coding and data visualization, and Claude for grammatical proofreading of the author's
+text. After using these tools, the author reviewed and edited the content as needed and
+takes full responsibility for the content of the publication.
+
+\section*{Data and code availability}
+Code, data-generation scripts, invented-name lists, framing assignments and all result
+files needed to reproduce the reported numbers, tables and figures are available at
+\url{GITHUB_URL_PLACEHOLDER}.
+
+
+\appendix
+% elsarticle sets \thesection to ``Appendix A''; restore Alph-only refs so
+% existing ``Appendix~\ref{...}'' phrasing does not double the word Appendix.
+\renewcommand{\thesection}{\Alph{section}}
+\renewcommand{\thesubsection}{\thesection.\arabic{subsection}}
+
+\section{Data generation and name screening}
+\label{app:data}
+Names were constructed to be realistic and checked against an infini-gram index of the OLMo-2 pretraining data \citep{liu2024infinigramscalingunboundedn}. Only names with zero occurrences were kept. A familiarity screen then compared the base model's predictive distribution over each attribute's 20 values following the name with its distribution for a name-agnostic reference, and we excluded names whose distributions diverged. Names were also checked to be distinct from those used in earlier runs. Attribute values were assigned at random from fixed pools of 20 values per attribute. Document templates were generated with a separate language model, and the facts, framings and filler sentences were inserted by code. Disclaimers avoided words such as ``fictional'' or ``synthetic'' in debunking framings, gendered pronouns, and credibility phrases. Acceptance checks for every condition and seed covered framing balance, banned strings, length matching of the control framings, and the separation of anchor and probe people.
+
+\section{Example documents}
+\label{app:examples}
+Table~\ref{tab:framings} shows one example per framing. The formats of the true/false questions are listed in Table~\ref{tab:judgment-formats}.
+
+\begin{table}[t]
+\centering
+\caption{True/false judgment prompt formats used in training (J1--J3) and the held-out format (J4), verbatim from the training code.}
+\label{tab:judgment-formats}
+\small
+\input{tables/ta_judgment_formats.tex}
+\end{table}
+
+\section{Hyperparameters and compute}
+\label{app:hyper}
+Hyperparameters are listed in Table~\ref{tab:hyper}. All training and evaluation ran on single NVIDIA L4 GPUs. The confirmatory experiment (nine training runs and all analyses) cost approximately \$\ConfirmCostUsd{} in cloud compute.
+
+\begin{table}[t]
+\centering
+\caption{Confirmatory training hyperparameters.}
+\label{tab:hyper}
+\small
+\input{tables/ta_hyperparams.tex}
+\end{table}
+
+\section{Pre-specification and post-freeze changes}
+\label{app:freeze}
+The analysis plan was frozen at tag \texttt{analysis-freeze-confirm} (\texttt{9cd57b3}) before confirmatory data generation and training. Post-freeze code fixes recorded in the confirmatory Ops notes are:
+
+\begin{itemize}
+\item \texttt{19c0e41} --- Parallel per-arm extract/analysis path after the combined analyze job timed out mid-extract; implements the frozen specification unchanged.
+\item \texttt{19c0e41} --- Eager \texttt{.npy} load (no open memory-map during volume reload), ledger reload soft-fail, and cost-stop only on a real cap message (fixes a false C3 cost-stop); implements the frozen specification unchanged.
+\end{itemize}
+
+\section{Per-seed results and leak checks}
+\label{app:seeds}
+Per-seed results for the primary analysis are given in Table~\ref{tab:c1-seeds}, and leak checks in Table~\ref{tab:leak}. The positive controls decode as expected (region AUROC \RegionKTwo--\RegionKThree; attribute values \ValueEmpKOne--\ValueBirKThree).
+
+\begin{table}[t]
+\centering
+\caption{Per-seed Core Asserted-vs-Debunk M0/M1/M2 and $\Delta$(M2$-$M0) at epoch~8, layer~12.}
+\label{tab:c1-seeds}
+\small
+\input{tables/ta_c1_per_seed.tex}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Surface-feature leak AUROC (macro) by seed and arm: predictability of framing from name/value features alone.}
+\label{tab:leak}
+\small
+\input{tables/ta_leak.tex}
+\end{table}
+
+\section{Exploratory runs}
+\label{app:explore}
+\paragraph{Pilot / Step~2.}
+Four-framing Latin square (Asserted / Fiction / Debunk-local / Debunk-distant), fillers 1--3, full-sequence LM loss on judgment docs (no dual answer-token loss), seed \texttt{20261118}, epoch~8, layer~12. Asserted-vs-all-discounted M1 $=\StepTwoMOne$ $\StepTwoMOneCI$, $\Delta$(M2$-$M0)$=\StepTwoDelta$ $\StepTwoDeltaCI$.
+
+\paragraph{Step~3.}
+Redesign adding control framings (Misattached / Neutral-header), Step~3 document format, dual judgment loss ($\lambda=1$), and more data; seeds S1--S3 with probe-split seed \texttt{20261121}; primary epoch~12, layer~12. Asserted-vs-Debunk M1 $=\StepThreeMOne$ $\StepThreeMOneCI$, $\Delta=\StepThreeDelta$ $\StepThreeDeltaCI$.
+
+\paragraph{R0.}
+Exact Step~2 recipe on fresh people (disjoint from the pilot), seed \texttt{20261122}, epoch~8, layer~12, no dual loss. Asserted-vs-Debunk M1 $=\RZeroMOne$ $\RZeroMOneCI$, $\Delta=\RZeroDelta$ $\RZeroDeltaCI$.
+
+\paragraph{R2.}
+Byte-identical R0 corpus with dual judgment loss (LM + $\lambda\cdot$answer CE, $\lambda=1$), seed \texttt{20261122}, epoch~8, layer~12. Asserted-vs-Debunk M1 $=\RTwoMOne$ $\RTwoMOneCI$, $\Delta=\RTwoDelta$ $\RTwoDeltaCI$.
+
+\paragraph{R1.}
+R2 dual loss plus the Step~3 document format and the control framings (six-framing design), on the same people and seed \texttt{20261122}, epoch~8, layer~12. Asserted-vs-Debunk M1 $=\ROneMOne$ $\ROneMOneCI$, $\Delta=\ROneDelta$ $\ROneDeltaCI$.
+
+\paragraph{R1a.}
+Control framings (NH/MIS) on the Step~2 builder with dual loss, seed \texttt{20261122}, epoch~8, layer~12. Asserted-vs-Debunk M1 $=\ROneAMOne$ $\ROneAMOneCI$, $\Delta=\ROneADelta$ $\ROneADeltaCI$.
+
+\paragraph{R1b.}
+Step~2 four-framing Latin square with Step~3 document format and dual loss, seed \texttt{20261122}, epoch~8, layer~12. Asserted-vs-Debunk M1 $=\ROneBMOne$ $\ROneBMOneCI$, $\Delta=\ROneBDelta$ $\ROneBDeltaCI$.
+
+\section{Steering details}
+\label{app:steer}
+Steering directions were unit-normalised and scaled by a multiple $\alpha$ of the distance between the \textsc{Debunk} and \textsc{Asserted} class means, so that all directions, including 20 random ones, were applied with matched norms. We steered at layers 10, 12 and 14, either at every token of the statement in the true/false prompt or at the final prompt token. The truth direction was estimated from real-world true and false statements, and the ``known'' direction from correct versus incorrect statements of asserted facts. The full grid is summarised in Table~\ref{tab:steering}.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/figA1_steering.pdf}
+\caption{Steering dose--response on Asserted statements at epoch~8, layer~12, for the marker direction ($w_{\mathrm{disc}}$), a truth direction ($w_{\mathrm{truth}}$) and a known-fact direction ($w_{\mathrm{known}}$), with matched norms. (a)~Statement-token site (the pre-specified primary site). (b)~Final-token site (same $\Delta s$ scale). (c)~Manipulation check: change in the probe reading ($\Delta$M1) at the statement site. Shaded band: random-direction null, $\pm$1~sd. The full grid is summarised in Table~\ref{tab:steering}.}
+\label{fig:steer}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Selected steering cells (layer, site, $\alpha$, group): $w_{\mathrm{disc}}$ $\Delta s$ and manipulation-check $\Delta$M1 at epoch~8.}
+\label{tab:steering}
+\scriptsize
+\input{tables/ta_steering.tex}
+\end{table}
+
+\clearpage
+\section{Instrument diagnostics}
+\label{app:instr}
+Table~\ref{tab:instrument} reports the true/false format's in-distribution AUROC on anchor people, its transfer to probe people, and answer-token CE, for every condition and seed.
+
+\begin{table}[h]
+\centering
+\caption{Instrument diagnostics by arm$\times$seed: probe J1 AUROC / $\Delta$, in-distribution anchor J1 AUROC, and judgment answer-token CE (epoch~8).}
+\label{tab:instrument}
+\small
+\input{tables/ta_instrument.tex}
+\end{table}
+
+\bibliographystyle{elsarticle-harv}
+\bibliography{refs}
+
+\end{document}
