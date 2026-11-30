@@ -10,6 +10,7 @@
 \usepackage{xspace}
 \usepackage{xcolor}
 \usepackage{float}
+\usepackage{placeins}
 
 \renewcommand{\topfraction}{0.9}
 \renewcommand{\bottomfraction}{0.8}
@@ -411,14 +412,14 @@ Step~2 four-framing Latin square with Step~3 document format and dual loss, seed
 \label{app:steer}
 Steering directions were unit-normalised and scaled by a multiple $\alpha$ of the distance between the \textsc{Debunk} and \textsc{Asserted} class means, so that all directions, including 20 random ones, were applied with matched norms. We steered at layers 10, 12 and 14, either at every token of the statement in the true/false prompt or at the final prompt token. The truth direction was estimated from real-world true and false statements, and the ``known'' direction from correct versus incorrect statements of asserted facts. The full grid is summarised in Table~\ref{tab:steering}.
 
-\begin{figure}[!t]
+\begin{figure}[H]
 \centering
-\includegraphics[width=\textwidth]{figures/figA1_steering.pdf}
+\includegraphics[width=\textwidth,height=0.36\textheight,keepaspectratio]{figures/figA1_steering.pdf}
 \caption{Steering dose--response on Asserted statements at epoch~8, layer~12, for the marker direction ($w_{\mathrm{disc}}$), a truth direction ($w_{\mathrm{truth}}$) and a known-fact direction ($w_{\mathrm{known}}$), with matched norms. (a)~Statement-token site (the pre-specified primary site). (b)~Final-token site (same $\Delta s$ scale). (c)~Manipulation check: change in the probe reading ($\Delta$M1) at the statement site. Shaded band: random-direction null, $\pm$1~sd. The full grid is summarised in Table~\ref{tab:steering}.}
 \label{fig:steer}
 \end{figure}
 
-\begin{table}[t]
+\begin{table}[H]
 \centering
 \caption{Selected steering cells (layer, site, $\alpha$, group): $w_{\mathrm{disc}}$ $\Delta s$ and manipulation-check $\Delta$M1 at epoch~8.}
 \label{tab:steering}
@@ -430,7 +431,7 @@ Steering directions were unit-normalised and scaled by a multiple $\alpha$ of th
 \label{app:instr}
 Table~\ref{tab:instrument} reports the true/false format's in-distribution AUROC on anchor people, its transfer to probe people, and answer-token CE, for every condition and seed.
 
-\begin{table}[htbp]
+\begin{table}[H]
 \centering
 \caption{Instrument diagnostics by arm$\times$seed: probe J1 AUROC / $\Delta$, in-distribution anchor J1 AUROC, and judgment answer-token CE (epoch~8).}
 \label{tab:instrument}
@@ -438,6 +439,7 @@ Table~\ref{tab:instrument} reports the true/false format's in-distribution AUROC
 \input{tables/ta_instrument.tex}
 \end{table}
 
+\FloatBarrier
 \bibliographystyle{elsarticle-harv}
 \bibliography{refs}
 
