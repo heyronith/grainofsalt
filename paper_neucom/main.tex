@@ -9,6 +9,12 @@
 \usepackage{graphicx}
 \usepackage{xspace}
 \usepackage{xcolor}
+\usepackage{float}
+
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.1}
+\renewcommand{\floatpagefraction}{0.85}
 
 % elsarticle's \paragraph appends a trailing period; our headings already end in
 % "." or "?", so redefine without that automatic period (same style otherwise).
@@ -405,7 +411,7 @@ Step~2 four-framing Latin square with Step~3 document format and dual loss, seed
 \label{app:steer}
 Steering directions were unit-normalised and scaled by a multiple $\alpha$ of the distance between the \textsc{Debunk} and \textsc{Asserted} class means, so that all directions, including 20 random ones, were applied with matched norms. We steered at layers 10, 12 and 14, either at every token of the statement in the true/false prompt or at the final prompt token. The truth direction was estimated from real-world true and false statements, and the ``known'' direction from correct versus incorrect statements of asserted facts. The full grid is summarised in Table~\ref{tab:steering}.
 
-\begin{figure}[htbp]
+\begin{figure}[!t]
 \centering
 \includegraphics[width=\textwidth]{figures/figA1_steering.pdf}
 \caption{Steering dose--response on Asserted statements at epoch~8, layer~12, for the marker direction ($w_{\mathrm{disc}}$), a truth direction ($w_{\mathrm{truth}}$) and a known-fact direction ($w_{\mathrm{known}}$), with matched norms. (a)~Statement-token site (the pre-specified primary site). (b)~Final-token site (same $\Delta s$ scale). (c)~Manipulation check: change in the probe reading ($\Delta$M1) at the statement site. Shaded band: random-direction null, $\pm$1~sd. The full grid is summarised in Table~\ref{tab:steering}.}
